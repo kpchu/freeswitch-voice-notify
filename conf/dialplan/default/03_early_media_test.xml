@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Early-Media Playback Test Extensions
+  =====================================
+  Extension 7780  - Inbound from softphone; FS sends 183 Session Progress
+                    (early-media), plays audio, then fully answers.
+                    Softphone dials 7780 and hears audio BEFORE 200 OK.
+
+  Extension 7782  - Loopback probe used by verify_early_media.py to test
+                    the early-media dialplan path without a real softphone.
+
+  SIP flow for 7780
+  ~~~~~~~~~~~~~~~~~~
+    Softphone  == INVITE ==>          FreeSWITCH
+               == 100 Trying ==
+               == 183 Session Progress (SDP, early-media) ==   pre_answer
+               RTP: tone stream (ring-like tones)              playback (early)
+               RTP: tone stream (answer tones)
+               == 200 OK ==                                    answer
+               == ACK ==
+               RTP: IVR sound                                  playback (post-answer)
+               == BYE ==
+-->
+<include>
+
+  <!-- ============================================================ -->
+  <!--  7780: Early-Media Playback Demonstration                   -->
+  <!--        Softphone calls 7780 → hears audio before 200 OK    -->
+  <!-- ============================================================ -->
+  <extension name="early-media-playback-test">
+    <condition field="destination_number" expression="^7780$">
+
+      <!-- Log the start of the early-media phase -->
+      <action application="log"
+              data="INFO === [7780] Early-Media Test: sending pre_answer (183 Session Progress) ==="/>
+
+      <!--
+        pre_answer
+        ──────────
+        Sends SIP 183 Session Progress with a full SDP answer.
+        RTP path is now open in BOTH directions (early media).
+        The softphone hears whatever FS plays next, before answering.
+      -->
+      <action application="pre_answer"/>
+
+      <!--
+        Play audio during early-media phase
+        ───────────────────────────────────
+        The softphone hears these tones/sounds while it is still in the
+        "ringing" state (no 200 OK has been sent yet).
+        tone_stream is always available with no sound file dependency.
+        Format: tone_stream://%(on_ms, off_ms, freq_hz[, freq2_hz]);loops=N
+      -->
+      <action application="log"
+              data="INFO === [7780] Early-Media: playing early-media audio ==="/>
+
+      <!-- Play a US-style ringback tone for ~6 s (2 loops × 2 s on / 1 s off) -->
+      <action application="playback"
+              data="tone_stream://%(2000,1000,440.0,480.0);loops=2"/>
+
+      <!-- Short gap before the "connecting" beep -->
+      <action application="sleep" data="300"/>
+
+      <!-- Three short confirmation beeps (early-media end marker) -->
+      <action application="playback"
+              data="tone_stream://%(200,100,880.0);loops=3"/>
+
+      <action application="sleep" data="200"/>
+
+      <!-- ── Full answer: FS now sends 200 OK ─────────────────── -->
+      <action application="log"
+              data="INFO === [7780] Early-Media: sending answer (200 OK) ==="/>
+      <action application="answer"/>
+
+      <!-- Play a built-in IVR phrase after full answer -->
+      <!-- Fallback: tone_stream if the sound file is absent -->
+      <action application="playback"
+              data="/usr/share/freeswitch/sounds/en/us/callie/ivr/ivr-stay_on_the_line.wav"/>
+
+      <action application="sleep" data="500"/>
+
+      <action application="log"
+              data="INFO === [7780] Early-Media Test: COMPLETE ==="/>
+      <action application="hangup"/>
+    </condition>
+  </extension>
+
+  <!-- ============================================================ -->
+  <!--  7782: Loopback probe (verify script self-test)             -->
+  <!--        Same early-media path but plays a shorter tone.      -->
+  <!-- ============================================================ -->
+  <extension name="early-media-probe">
+    <condition field="destination_number" expression="^7782$">
+      <action application="log"
+              data="INFO === [7782] Early-Media Probe: pre_answer ==="/>
+      <action application="pre_answer"/>
+      <action application="log"
+              data="INFO === [7782] Early-Media Probe: PLAYBACK_START (early) ==="/>
+      <action application="playback"
+              data="tone_stream://%(500,200,660.0);loops=2"/>
+      <action application="sleep" data="200"/>
+      <action application="log"
+              data="INFO === [7782] Early-Media Probe: answer ==="/>
+      <action application="answer"/>
+      <action application="log"
+              data="INFO === [7782] Early-Media Probe: PLAYBACK_START (post-answer) ==="/>
+      <action application="playback"
+              data="tone_stream://%(500,0,880.0);loops=1"/>
+      <action application="log"
+              data="INFO === [7782] Early-Media Probe: COMPLETE ==="/>
+      <action application="hangup"/>
+    </condition>
+  </extension>
+
+</include>

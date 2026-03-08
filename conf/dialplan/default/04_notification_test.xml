@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Voice Notification Test Extensions
+  ====================================
+  These extensions support verifying the outbound voice notification call-flow:
+
+    FS sends INVITE to softphone
+    Softphone answers with 200 OK
+    FS plays back audio to the softphone
+    FS hangs up when done
+
+  Extensions
+  ~~~~~~~~~~
+  7785  Notification announcement application.
+        When FS originates a call to a real softphone and the user answers,
+        this extension plays the notification audio and hangs up.
+
+  7786  Auto-answer simulator (self-test, no softphone needed).
+        Used by the loopback probe: simulates a softphone that picks up.
+        Answers immediately and holds long enough for FS to play audio.
+-->
+<include>
+
+  <!-- ===========================================================
+       7785  Voice Notification Announcement
+       Used as the destination application after the softphone
+       answers, e.g.:
+         originate sofia/internal/1000@domain 7785 XML default
+  =========================================================== -->
+  <extension name="voice-notification">
+    <condition field="destination_number" expression="^7785$">
+
+      <action application="log"
+              data="INFO === [7785] Voice Notification: call answered (200 OK received) ==="/>
+
+      <!-- Small post-answer stabilisation delay -->
+      <action application="sleep" data="500"/>
+
+      <action application="log"
+              data="INFO === [7785] Voice Notification: PLAYBACK_START ==="/>
+
+      <!-- English speech notification: "Hello. I am OK. This is a test notification from FreeSWITCH." -->
+      <action application="playback"
+              data="/usr/share/freeswitch/sounds/custom/music/notification.wav"/>
+
+      <action application="sleep" data="200"/>
+
+      <action application="log"
+              data="INFO === [7785] Voice Notification: PLAYBACK_STOP - hanging up ==="/>
+
+      <action application="hangup"/>
+    </condition>
+  </extension>
+
+
+  <!-- ===========================================================
+       7786  Auto-Answer Simulator
+       Loopback self-test only (no physical softphone required).
+       Simulates a softphone that answers immediately.
+       Holds for 3 s so the verify script can observe PLAYBACK events.
+  =========================================================== -->
+  <extension name="notification-auto-answer-sim">
+    <condition field="destination_number" expression="^7786$">
+
+      <action application="log"
+              data="INFO === [7786] Sim-Softphone: answering (simulating 200 OK) ==="/>
+
+      <!-- Answer = send 200 OK, open RTP -->
+      <action application="answer"/>
+
+      <action application="log"
+              data="INFO === [7786] Sim-Softphone: holding for FS to play audio ==="/>
+
+      <!-- Hold open long enough for FS to play audio to this channel -->
+      <action application="sleep" data="3000"/>
+
+      <action application="log"
+              data="INFO === [7786] Sim-Softphone: session ended ==="/>
+
+    </condition>
+  </extension>
+
+</include>

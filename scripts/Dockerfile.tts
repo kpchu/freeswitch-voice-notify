@@ -1,0 +1,10 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir requests
+
+COPY aliyun_tts.py .
+COPY generate_prompts.py .
+
+CMD ["python3", "generate_prompts.py", "--output-dir", "/sounds/prompts"]

@@ -1,0 +1,23 @@
+FROM python:3.11-slim
+
+# Install espeak-ng (TTS engine with Chinese voice data) and sox (audio conversion)
+# opencc-python-reimplemented is pure Python — no system opencc library needed
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        espeak-ng \
+        espeak-ng-data \
+        sox \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY requirements.api.txt .
+RUN pip install --no-cache-dir -r requirements.api.txt
+
+COPY api_server.py .
+
+# Directory for dynamically generated TTS WAV files (mounted from host/volume)
+RUN mkdir -p /tts-audio
+
+EXPOSE 8080
+
+CMD ["python3", "api_server.py"]

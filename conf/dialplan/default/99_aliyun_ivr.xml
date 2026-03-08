@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Aliyun TTS IVR extensions
+  Auto-included by dialplan/default.xml → default/*.xml
+
+  Extensions (use unique numbers to avoid vanilla dialplan conflicts):
+    7771 → Aliyun TTS IVR Demo
+    7779 → Play all prompt WAVs in sequence (verification test)
+    7772 → Echo test with Aliyun TTS announcement
+    7773 → Tone test
+-->
+<include>
+
+  <!-- ====================================================== -->
+  <!--  7771: Aliyun TTS IVR Demo                            -->
+  <!-- ====================================================== -->
+  <extension name="aliyun-ivr-demo">
+    <condition field="destination_number" expression="^7771$">
+      <action application="answer"/>
+      <action application="sleep" data="500"/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/prompts/welcome.wav"/>
+      <action application="sleep" data="200"/>
+      <action application="play_and_get_digits"
+        data="1 1 3 5000 # /usr/share/freeswitch/sounds/custom/prompts/main_menu.wav /usr/share/freeswitch/sounds/custom/prompts/invalid_input.wav menu_selection \d"/>
+      <action application="execute_extension" data="ivr_${menu_selection} XML default"/>
+    </condition>
+  </extension>
+
+  <!-- IVR option 1: Support -->
+  <extension name="ivr_1">
+    <condition field="destination_number" expression="^ivr_1$">
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/prompts/option1_support.wav"/>
+      <action application="sleep" data="300"/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/prompts/goodbye.wav"/>
+      <action application="hangup"/>
+    </condition>
+  </extension>
+
+  <!-- IVR option 2: Sales -->
+  <extension name="ivr_2">
+    <condition field="destination_number" expression="^ivr_2$">
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/prompts/option2_sales.wav"/>
+      <action application="sleep" data="300"/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/prompts/goodbye.wav"/>
+      <action application="hangup"/>
+    </condition>
+  </extension>
+
+  <!-- ====================================================== -->
+  <!--  7779: Play all Aliyun TTS prompts in sequence        -->
+  <!--        (Used for verification / testing)              -->
+  <!-- ====================================================== -->
+  <extension name="aliyun-prompt-test">
+    <condition field="destination_number" expression="^7779$">
+      <action application="answer"/>
+      <action application="sleep" data="500"/>
+      <action application="log" data="INFO === Aliyun TTS Prompt Playback Test Starting ==="/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/prompts/welcome.wav"/>
+      <action application="sleep" data="300"/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/prompts/main_menu.wav"/>
+      <action application="sleep" data="300"/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/prompts/option1_support.wav"/>
+      <action application="sleep" data="300"/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/prompts/option2_sales.wav"/>
+      <action application="sleep" data="300"/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/prompts/goodbye.wav"/>
+      <action application="log" data="INFO === Aliyun TTS Prompt Playback Test Complete ==="/>
+      <action application="hangup"/>
+    </condition>
+  </extension>
+
+  <!-- ====================================================== -->
+  <!--  7772: Echo test with Aliyun TTS announcement         -->
+  <!-- ====================================================== -->
+  <extension name="aliyun-echo-test">
+    <condition field="destination_number" expression="^7772$">
+      <action application="answer"/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/prompts/echo_test.wav"/>
+      <action application="sleep" data="300"/>
+      <action application="echo"/>
+    </condition>
+  </extension>
+
+  <!-- ====================================================== -->
+  <!--  7773: Simple tone test                               -->
+  <!-- ====================================================== -->
+  <extension name="aliyun-tone-test">
+    <condition field="destination_number" expression="^7773$">
+      <action application="answer"/>
+      <action application="playback" data="tone_stream://%(2000,0,440,480)"/>
+      <action application="hangup"/>
+    </condition>
+  </extension>
+
+</include>

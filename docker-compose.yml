@@ -1,0 +1,97 @@
+version: "3.8"
+
+services:
+  # ──────────────────────────────────────────────────────────
+  #  Service 1: Aliyun TTS prompt generator (runs once & exits)
+  # ──────────────────────────────────────────────────────────
+  tts-setup:
+    build:
+      context: ./scripts
+      dockerfile: Dockerfile.tts
+    container_name: tts-setup
+    environment:
+      - ALIYUN_ACCESS_KEY_ID=${ALIYUN_ACCESS_KEY_ID:-}
+      - ALIYUN_ACCESS_KEY_SECRET=${ALIYUN_ACCESS_KEY_SECRET:-}
+      - ALIYUN_APP_KEY=${ALIYUN_APP_KEY:-}
+      - ALIYUN_TTS_VOICE=${ALIYUN_TTS_VOICE:-xiaoyun}
+      - ALIYUN_TTS_SAMPLE_RATE=${ALIYUN_TTS_SAMPLE_RATE:-8000}
+      - TZ=Asia/Shanghai
+    volumes:
+      - prompts:/sounds/prompts
+    restart: "no"
+    command: >
+      python3 generate_prompts.py
+        --output-dir /sounds/prompts
+
+  # ──────────────────────────────────────────────────────────
+  #  Service 2: FreeSWITCH (starts after TTS setup completes)
+  # ──────────────────────────────────────────────────────────
+  freeswitch:
+    image: safarov/freeswitch:latest
+    container_name: freeswitch
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on:
+      tts-setup:
+        condition: service_completed_successfully
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "16384-16484:16384-16484/udp"
+    volumes:
+      - ./conf:/etc/freeswitch
+      - prompts:/usr/share/freeswitch/sounds/custom/prompts
+      - ./sounds/music:/usr/share/freeswitch/sounds/custom/music
+      - tts-audio:/usr/share/freeswitch/sounds/custom/tts
+      - ./logs:/var/log/freeswitch
+      - ./recordings:/var/lib/freeswitch/recordings
+    environment:
+      - TZ=Asia/Shanghai
+    healthcheck:
+      test: ["CMD", "fs_cli", "-x", "status"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # ──────────────────────────────────────────────────────────
+  #  Service 3: Notification HTTP API
+  #  POST /notify  →  triggers voice notification via ESL
+  #  Reaches FreeSWITCH on the internal bridge at freeswitch:8021
+  # ──────────────────────────────────────────────────────────
+  api:
+    build:
+      context: ./scripts
+      dockerfile: Dockerfile.api
+    container_name: fs-api
+    restart: unless-stopped
+    depends_on:
+      freeswitch:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      - FS_HOST=freeswitch
+      - FS_ESL_PORT=8021
+      - FS_ESL_PASS=ClueCon
+      - FS_DIALPLAN_EXT=7785
+      - FS_DEFAULT_EXT=1000
+      - API_PORT=8080
+      - TZ=Asia/Shanghai
+      - TTS_AUDIO_DIR=/tts-audio
+      - TTS_FS_AUDIO_DIR=/usr/share/freeswitch/sounds/custom/tts
+    volumes:
+      - tts-audio:/tts-audio
+    healthcheck:
+      test: ["CMD", "python3", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  prompts:
+    driver: local
+  tts-audio:
+    driver: local

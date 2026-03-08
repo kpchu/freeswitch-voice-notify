@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  TTS Voice Notification Extension
+  ==================================
+  Extension 7787 plays a dynamically generated TTS WAV file.
+
+  The file path is passed as a channel variable "tts_file" via the
+  originate command:
+
+    bgapi originate {tts_file=/path/to/file.wav}user/1000 7787 XML default
+
+  When the softphone answers, FreeSWITCH plays the generated WAV and hangs up.
+-->
+<include>
+
+  <!-- ===========================================================
+       7787  TTS Voice Notification Announcement
+       Plays a dynamically specified WAV file, then hangs up.
+  =========================================================== -->
+  <extension name="tts-voice-notification">
+    <condition field="destination_number" expression="^7787$">
+
+      <action application="log"
+              data="INFO === [7787] TTS Notification: call answered ==="/>
+
+      <!-- Post-answer stabilisation delay (3 s) -->
+      <action application="sleep" data="3000"/>
+
+      <action application="log"
+              data="INFO === [7787] TTS Notification: PLAYBACK_START file=${tts_file} ==="/>
+
+      <!-- Play the TTS WAV file path supplied as a channel variable -->
+      <action application="playback" data="${tts_file}"/>
+
+      <action application="sleep" data="200"/>
+
+      <action application="log"
+              data="INFO === [7787] TTS Notification: PLAYBACK_STOP - hanging up ==="/>
+
+      <action application="hangup"/>
+    </condition>
+  </extension>
+
+</include>
